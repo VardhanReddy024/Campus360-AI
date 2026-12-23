@@ -178,3 +178,24 @@ def test_run_migrations_preserves_database_password(monkeypatch) -> None:
         dummy_eng.dispose()
 
     assert captured_urls == ["postgresql+psycopg://postgres:SuperSecretPass@db.internal:5432/railway"]
+
+
+def test_alembic_postgresql_offline_sql_compiles() -> None:
+    import io
+    from pathlib import Path
+    from alembic import command
+    from alembic.config import Config
+
+    backend_root = Path(__file__).resolve().parents[1]
+    cfg = Config(str(backend_root / "alembic.ini"))
+    cfg.set_main_option("script_location", str(backend_root / "alembic"))
+    cfg.set_main_option(
+        "sqlalchemy.url", "postgresql+psycopg://user:pass@localhost:5432/campus360"
+    )
+    buf = io.StringIO()
+    cfg.output_buffer = buf
+    command.upgrade(cfg, "head", sql=True)
+    rendered = buf.getvalue()
+    assert "0007_phase7_phase8" in rendered
+    assert "can_handle_sensitive = 1" not in rendered
+    assert "can_handle_sensitive=true" in rendered

@@ -193,11 +193,15 @@ def upgrade() -> None:
             )
         )
 
+    management_users = sa.table(
+        "management_users",
+        sa.column("staff_id", sa.String()),
+        sa.column("can_handle_sensitive", sa.Boolean()),
+    )
     op.execute(
-        sa.text(
-            "UPDATE management_users SET can_handle_sensitive = 1 "
-            "WHERE staff_id = 'MGMT-DEV-001'"
-        )
+        management_users.update()
+        .where(management_users.c.staff_id == "MGMT-DEV-001")
+        .values(can_handle_sensitive=True)
     )
 
     with op.batch_alter_table("complaints", schema=None) as batch_op:
@@ -299,7 +303,7 @@ def upgrade() -> None:
             nullable=True,
         )
         batch_op.create_foreign_key(
-            "fk_complaint_attachments_uploaded_by_management_id_management_users",
+            op.f("fk_complaint_attachments_uploaded_by_management_id_management_users"),
             "management_users",
             ["uploaded_by_management_id"],
             ["id"],
@@ -335,7 +339,7 @@ def downgrade() -> None:
         batch_op.drop_index("ix_complaint_attachments_uploaded_by_management_id")
         batch_op.drop_index("ix_complaint_attachments_evidence_stage")
         batch_op.drop_constraint(
-            "fk_complaint_attachments_uploaded_by_management_id_management_users",
+            op.f("fk_complaint_attachments_uploaded_by_management_id_management_users"),
             type_="foreignkey",
         )
         batch_op.alter_column(
