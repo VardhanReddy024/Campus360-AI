@@ -18,7 +18,8 @@ from app.db.session import prepare_database_url
 def run_migrations(target_engine: Engine | None = None, database_url: str | None = None) -> list[str]:
     """Upgrade database schema to head, stamping Phase 1 baseline if already initialized."""
     bind_engine = target_engine or default_engine
-    resolved_url = prepare_database_url(database_url or str(bind_engine.url))
+    raw_url = database_url or bind_engine.url.render_as_string(hide_password=False)
+    resolved_url = prepare_database_url(raw_url)
 
     alembic_cfg = Config(str(Path(BACKEND_DIR) / "alembic.ini"))
     alembic_cfg.set_main_option("script_location", str(Path(BACKEND_DIR) / "alembic"))

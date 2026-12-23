@@ -152,3 +152,29 @@ def test_prepare_database_url_normalizes_cloud_postgres_drivers() -> None:
     assert prepare_database_url("postgresql+psycopg://u:p@db.example:5432/campus360").startswith(
         "postgresql+psycopg://"
     )
+
+
+def test_run_migrations_preserves_database_password(monkeypatch) -> None:
+    from sqlalchemy import create_engine
+    from app.db import migrate as migrate_mod
+
+    captured_urls: list[str] = []
+
+    class DummyInspector:
+        def get_table_names(self):
+            return ["alembic_version"]
+
+    monkeypatch.setattr(migrate_mod, "inspect", lambda _eng: DummyInspector())
+    monkeypatch.setattr(
+        migrate_mod.command,
+        "upgrade",
+        lambda cfg, _rev: captured_urls.append(str(cfg.attributes["sqlalchemy_url"])),
+    )
+
+    dummy_eng = create_engine("postgresql+psycopg://postgres:SuperSecretPass@db.internal:5432/railway")
+    try:
+        migrate_mod.run_migrations(target_engine=dummy_eng)
+    finally:
+        dummy_eng.dispose()
+
+    assert captured_urls == ["postgresql+psycopg://postgres:SuperSecretPass@db.internal:5432/railway"]
